@@ -1,0 +1,102 @@
+#cloud-config
+datasource:
+  Ec2:
+    strict_id: false
+
+ssh_pwauth: false
+
+users:
+  - name: ${vm_username}
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    lock_passwd: false
+    passwd: ${user_password_hash}
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+write_files:
+  - path: "/usr/local/etc/redis-setup.sh"
+    permissions: "755"
+    content: |
+      #!/bin/bash
+      
+      set -e
+      
+      echo "=== Starting Redis setup ==="
+      
+      # Обновление и установка Redis
+      apt-get update -y
+      apt-get install -y redis-server redis-tools
+      
+      # Остановка стандартного Redis
+      systemctl stop redis-server || true
+      systemctl disable redis-server || true
+      systemctl mask redis-server || true
+      
+      # Создание директорий
+      mkdir -p /etc/redis-instances/{6379,6380}/{data,logs}
+      chown -R redis:redis /etc/redis-instances
+      
+      # Конфиг для порта 6379
+      cat > /etc/redis-instances/6379/redis.conf << 'EOF'
+      port 6379
+      bind 0.0.0.0
+      cluster-enabled yes
+      cluster-config-file nodes-6379.conf
+      cluster-node-timeout 5000
+      cluster-require-full-coverage no
+      appendonly yes
+      dir /etc/redis-instances/6379/data
+      logfile /etc/redis-instances/6379/logs/redis.log
+      daemonize no
+      supervised systemd
+      EOF
+      
+      # Конфиг для порта 6380
+      cat > /etc/redis-instances/6380/redis.conf << 'EOF'
+      port 6380
+      bind 0.0.0.0
+      cluster-enabled yes
+      cluster-config-file nodes-6380.conf
+      cluster-node-timeout 5000
+      cluster-require-full-coverage no
+      appendonly yes
+      dir /etc/redis-instances/6380/data
+      logfile /etc/redis-instances/6380/logs/redis.log
+      daemonize no
+      supervised systemd
+      EOF
+      
+      # systemd unit для управления несколькими инстансами
+      cat > /etc/systemd/system/redis@.service << 'EOF'
+      [Unit]
+      Description=Redis Server on port %i
+      After=network.target
+
+      [Service]
+      Type=simple
+      User=redis
+      Group=redis
+      ExecStart=/usr/bin/redis-server /etc/redis-instances/%i/redis.conf
+      ExecStop=/usr/bin/redis-cli -p %i shutdown
+      Restart=always
+      LimitNOFILE=65536
+
+      [Install]
+      WantedBy=multi-user.target
+      EOF
+      
+      # Запуск Redis
+      systemctl daemon-reload
+      systemctl enable redis@6379 redis@6380
+      systemctl start redis@6379 redis@6380
+      
+      echo "=== Redis setup completed ==="
+      
+      # Проверка
+      redis-cli -h 127.0.0.1 -p 6379 ping
+      redis-cli -h 127.0.0.1 -p 6380 ping
+
+runcmd:
+  # Запуск установки Redis от имени root
+  - ["/usr/local/etc/redis-setup.sh"]

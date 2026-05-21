@@ -1,0 +1,61 @@
+# Local .terraform directories
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+*.tfstate.lock.info
+
+# Crash log files
+crash.log
+crash.*.log
+
+# Override files
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# CLI configuration files
+.terraformrc
+terraform.rc
+
+# Variables files (sensitive data)
+terraform.tfvars
+*.auto.tfvars
+terraform.tfvars.json
+
+# User-specific files
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.iml
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# Logs
+*.log
+
+# Backup files
+*.backup
+*.bak
+
+# Scripts output
+/tmp/
+*.retry
+
+# Python cache (for password hash generation)
+__pycache__/
+*.pyc
+
+# Yandex Cloud CLI cache
+.yc/
